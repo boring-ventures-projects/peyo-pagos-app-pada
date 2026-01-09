@@ -1,0 +1,1273 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model addresses {
+  id             String       @id
+  kyc_profile_id String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  street_line_1  String
+  city           String
+  country        String
+  street_line_2  String?
+  subdivision    String?
+  postal_code    String?
+  kyc_profiles   kyc_profiles @relation(fields: [kyc_profile_id], references: [id], onDelete: Cascade)
+}
+
+model bridge_webhook_logs {
+  id            String    @id
+  event_type    String
+  event_id      String    @unique
+  customer_id   String?
+  payload       Json
+  processed_at  DateTime?
+  status        String    @default("pending")
+  error_message String?
+  createdAt     DateTime  @default(now())
+
+  @@index([customer_id])
+  @@index([event_type])
+  @@index([status])
+}
+
+model card_balance_additions {
+  id                       String                @id
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime
+  card_id                  String
+  profile_id               String
+  amount                   Decimal               @db.Decimal(10, 2)
+  currency                 String                @default("USD")
+  source                   BalanceAdditionSource
+  method                   BalanceAdditionMethod @default(automatic)
+  status                   BalanceAdditionStatus @default(pending)
+  processed_at             DateTime?
+  failed_at                DateTime?
+  fee_amount               Decimal?              @db.Decimal(10, 2)
+  fee_currency             String?               @default("USD")
+  net_amount               Decimal               @db.Decimal(10, 2)
+  source_transaction_id    String?
+  source_wallet_address    String?
+  source_chain             String?
+  source_currency          String?
+  bank_account_number      String?
+  bank_name                String?
+  moon_transaction_id      String?
+  moon_response            Json?
+  balance_before           Decimal               @db.Decimal(10, 2)
+  balance_after            Decimal               @db.Decimal(10, 2)
+  available_balance_before Decimal               @db.Decimal(10, 2)
+  available_balance_after  Decimal               @db.Decimal(10, 2)
+  description              String?
+  notes                    String?
+  tags                     String[]              @default([])
+  error_code               String?
+  error_message            String?
+  retry_count              Int                   @default(0)
+  initiated_by             String?
+  approved_by              String?
+  cards                    cards                 @relation(fields: [card_id], references: [id], onDelete: Cascade)
+  profiles                 profiles              @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@index([card_id])
+  @@index([createdAt])
+  @@index([moon_transaction_id])
+  @@index([processed_at])
+  @@index([profile_id])
+  @@index([source])
+  @@index([source_transaction_id])
+  @@index([status])
+}
+
+model cards {
+  id                      String                      @id
+  createdAt               DateTime                    @default(now())
+  updatedAt               DateTime
+  profile_id              String
+  moon_card_id            String                      @unique
+  balance                 Decimal                     @db.Decimal(10, 2)
+  available_balance       Decimal                     @db.Decimal(10, 2)
+  expiration              DateTime
+  display_expiration      String
+  card_product_id         String
+  pan                     String
+  cvv                     String
+  support_token           String
+  terminated              Boolean                     @default(false)
+  frozen                  Boolean                     @default(false)
+  is_active               Boolean                     @default(true)
+  card_balance_additions  card_balance_additions[]
+  card_recharge_transactions card_recharge_transactions[]
+  profiles                profiles                    @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@index([frozen])
+  @@index([is_active])
+  @@index([moon_card_id])
+  @@index([profile_id])
+  @@index([terminated])
+}
+
+model crypto_deposit_configs {
+  id                     String                   @id
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime
+  chain_id               String                   @unique
+  chain_name             String
+  display_name           String
+  is_enabled             Boolean                  @default(true)
+  deposit_instructions   String
+  minimum_amount         Decimal?                 @db.Decimal(20, 8)
+  maximum_amount         Decimal?                 @db.Decimal(20, 8)
+  network_fee            Decimal?                 @db.Decimal(20, 8)
+  processing_time        String
+  risk_level             RiskLevel                @default(low)
+  icon_url               String?
+  explorer_url           String?
+  supported_tokens       Json                     @default("[]")
+  last_modified_by       String?
+  last_modified_at       DateTime?
+  crypto_deposit_history crypto_deposit_history[]
+
+  @@index([chain_id])
+  @@index([is_enabled])
+  @@index([risk_level])
+}
+
+model crypto_deposit_history {
+  id                     String                 @id
+  createdAt              DateTime               @default(now())
+  config_id              String
+  change_type            String
+  old_values             Json?
+  new_values             Json
+  change_reason          String?
+  modified_by            String
+  modified_at            DateTime               @default(now())
+  crypto_deposit_configs crypto_deposit_configs @relation(fields: [config_id], references: [id], onDelete: Cascade)
+
+  @@index([change_type])
+  @@index([config_id])
+  @@index([modified_at])
+}
+
+model deposit_qr_requests {
+  id                 String          @id
+  profile_id         String
+  bridge_customer_id String
+  target_wallet_id   String
+  qr_reference_id    String          @unique
+  amount_bs          Decimal         @db.Decimal(12, 2)
+  amount_usd         Decimal         @db.Decimal(12, 6)
+  exchange_rate      Decimal         @db.Decimal(10, 4)
+  status             QrDepositStatus @default(PENDING)
+  priority           QrPriority      @default(HIGH)
+  verification_count Int             @default(0)
+  last_verified_at   DateTime?
+  expires_at         DateTime
+  paid_at            DateTime?
+  created_at         DateTime        @default(now())
+  updated_at         DateTime
+  metadata           Json?
+  bank_name          String?
+  bank_reference     String?
+  conversion_rate    Decimal         @db.Decimal(10, 6)
+  fee_amount         Decimal?        @db.Decimal(12, 6)
+  profiles           profiles        @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  wallets            wallets         @relation(fields: [target_wallet_id], references: [id])
+
+  @@index([profile_id, status])
+  @@index([qr_reference_id])
+  @@index([status, priority, last_verified_at])
+}
+
+model documents {
+  id             String            @id
+  kyc_profile_id String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime
+  purposes       DocumentPurpose[]
+  file_url       String?
+  file_size      Int?
+  description    String?
+  kyc_profiles   kyc_profiles      @relation(fields: [kyc_profile_id], references: [id], onDelete: Cascade)
+
+  @@index([kyc_profile_id])
+}
+
+model endorsements {
+  id               String            @id
+  kyc_profile_id   String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime
+  endorsement_type EndorsementType
+  status           EndorsementStatus @default(incomplete)
+  requirements     Json?
+  kyc_profiles     kyc_profiles      @relation(fields: [kyc_profile_id], references: [id], onDelete: Cascade)
+
+  @@index([endorsement_type])
+  @@index([kyc_profile_id])
+}
+
+model events {
+  id               String          @id
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime
+  type             EventType
+  module           EventModule
+  description      String?
+  profile_id       String
+  metadata         Json?
+  fee_config_id    String?
+  system_config_id String?
+  fee_configs      fee_configs?    @relation(fields: [fee_config_id], references: [id])
+  profiles         profiles        @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  system_configs   system_configs? @relation(fields: [system_config_id], references: [id])
+
+  @@index([createdAt])
+  @@index([fee_config_id])
+  @@index([module])
+  @@index([profile_id])
+  @@index([system_config_id])
+  @@index([type])
+}
+
+model external_accounts {
+  id                         String              @id
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime
+  profile_id                 String
+  customer_id                String
+  bridge_external_account_id String              @unique
+  account_type               ExternalAccountType
+  currency                   String              @default("USD")
+  bank_name                  String?
+  account_owner_name         String?
+  account_owner_type         CustomerType?
+  first_name                 String?
+  last_name                  String?
+  business_name              String?
+  last_4                     String?
+  routing_number             String?
+  checking_or_savings        CheckingOrSavings?
+  iban                       String?
+  bic                        String?
+  iban_country               String?
+  swift_account_number       String?
+  swift_bic                  String?
+  swift_country              String?
+  street_line_1              String?
+  street_line_2              String?
+  city                       String?
+  state                      String?
+  postal_code                String?
+  country                    String?
+  active                     Boolean             @default(true)
+  beneficiary_address_valid  Boolean?            @default(false)
+  bridge_created_at          DateTime?
+  bridge_updated_at          DateTime?
+  bridge_raw_data            Json?
+  clabe_number               String?
+  profiles                   profiles            @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  transactions               transactions[]
+
+  @@index([account_type])
+  @@index([active])
+  @@index([bridge_external_account_id])
+  @@index([customer_id])
+  @@index([profile_id])
+}
+
+model fee_config_history {
+  id            String      @id
+  createdAt     DateTime    @default(now())
+  fee_id        String
+  old_amount    Decimal?    @db.Decimal(10, 4)
+  new_amount    Decimal     @db.Decimal(10, 4)
+  old_currency  String?
+  new_currency  String
+  change_reason String?
+  modified_by   String
+  modified_at   DateTime    @default(now())
+  fee_configs   fee_configs @relation(fields: [fee_id], references: [id], onDelete: Cascade)
+
+  @@index([fee_id])
+  @@index([modified_at])
+}
+
+model fee_configs {
+  id                 String               @id
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime
+  fee_type           FeeType
+  name               String
+  description        String?
+  amount             Decimal              @db.Decimal(10, 4)
+  currency           String               @default("USD")
+  fee_structure      String               @default("percentage")
+  min_amount         Decimal?             @db.Decimal(10, 2)
+  max_amount         Decimal?             @db.Decimal(10, 2)
+  is_active          Boolean              @default(true)
+  applies_to         String[]             @default([])
+  excluded_from      String[]             @default([])
+  category           String?
+  tags               String[]             @default([])
+  last_modified_by   String?
+  last_modified_at   DateTime?
+  events             events[]
+  fee_config_history fee_config_history[]
+
+  @@index([category])
+  @@index([fee_type])
+  @@index([is_active])
+}
+
+model identifying_information {
+  id              String       @id
+  kyc_profile_id  String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime
+  document_type   DocumentType
+  issuing_country String
+  number          String?
+  description     String?
+  expiration      DateTime?
+  image_front     String?
+  image_back      String?
+  kyc_profiles    kyc_profiles @relation(fields: [kyc_profile_id], references: [id], onDelete: Cascade)
+
+  @@index([document_type])
+  @@index([kyc_profile_id])
+}
+
+model kyc_profiles {
+  id                                 String                      @id
+  profile_id                         String                      @unique
+  createdAt                          DateTime                    @default(now())
+  updatedAt                          DateTime
+  bridge_customer_id                 String?                     @unique
+  customer_type                      CustomerType                @default(individual)
+  middle_name                        String?
+  kyc_status                         KYCStatus                   @default(not_started)
+  kyc_submitted_at                   DateTime?
+  kyc_approved_at                    DateTime?
+  kyc_rejected_at                    DateTime?
+  kyc_rejection_reason               String?
+  signed_agreement_id                String?
+  verified_selfie_at                 DateTime?
+  completed_customer_safety_check_at DateTime?
+  account_purpose                    AccountPurpose?
+  account_purpose_other              String?
+  employment_status                  EmploymentStatus?
+  expected_monthly_payments_usd      ExpectedMonthlyPaymentsUSD?
+  most_recent_occupation             String?
+  future_requirements_due            String[]                    @default([])
+  has_accepted_terms_of_service      Boolean?                    @default(false)
+  payin_crypto                       CapabilityStatus?           @default(pending)
+  payin_fiat                         CapabilityStatus?           @default(pending)
+  payout_crypto                      CapabilityStatus?           @default(pending)
+  payout_fiat                        CapabilityStatus?           @default(pending)
+  requirements_due                   String[]                    @default([])
+  birth_date                         DateTime?
+  email                              String?                     @unique
+  first_name                         String?
+  last_name                          String?
+  nationality                        String?
+  phone                              String?
+  bridge_raw_response                Json?
+  bridge_raw_request                 Json?
+  addresses                          addresses?
+  documents                          documents[]
+  endorsements                       endorsements[]
+  identifying_information            identifying_information[]
+  profiles                           profiles                    @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  rejection_reasons                  rejection_reasons[]
+
+  @@index([bridge_customer_id])
+  @@index([kyc_status])
+}
+
+model liquidation_addresses {
+  id                       String               @id
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime
+  bridge_liquidation_id    String               @unique
+  profile_id               String
+  customer_id              String
+  chain                    String
+  address                  String
+  currency                 String
+  destination_payment_rail String
+  destination_currency     String
+  destination_address      String
+  state                    String               @default("active")
+  bridge_created_at        DateTime
+  bridge_updated_at        DateTime
+  wallet_id                String?
+  blockchain_memo          String?
+  profiles                 profiles             @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  wallets                  wallets?             @relation(fields: [wallet_id], references: [id])
+  liquidation_drains       liquidation_drains[]
+  transactions             transactions[]
+  virtual_accounts         virtual_accounts[]
+
+  @@index([bridge_liquidation_id])
+  @@index([chain])
+  @@index([customer_id])
+  @@index([profile_id])
+  @@index([state])
+}
+
+model liquidation_drains {
+  id                       String                @id
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime
+  bridge_drain_id          String                @unique
+  liquidation_address_id   String
+  customer_id              String
+  amount                   String
+  currency                 String
+  destination_address      String
+  chain                    String
+  transaction_hash         String?
+  state                    String
+  bridge_created_at        DateTime
+  bridge_updated_at        DateTime
+  fee_amount               String?
+  fee_currency             String?
+  destination_payment_rail String?
+  destination_currency     String?
+  bridge_raw_data          Json?
+  liquidation_addresses    liquidation_addresses @relation(fields: [liquidation_address_id], references: [bridge_liquidation_id])
+
+  @@index([bridge_created_at])
+  @@index([bridge_drain_id])
+  @@index([customer_id])
+  @@index([liquidation_address_id])
+  @@index([state])
+}
+
+model profiles {
+  id                     String                   @id
+  userId                 String                   @unique
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime
+  role                   UserRole                 @default(USER)
+  email                  String?                  @unique
+  first_name             String?
+  last_name              String?
+  status                 UserStatus               @default(active)
+  user_tag               String?                  @unique
+  address_book               address_book[]
+  card_balance_additions     card_balance_additions[]
+  card_recharge_transactions card_recharge_transactions[]
+  cards                      cards[]
+  deposit_qr_requests        deposit_qr_requests[]
+  events                     events[]
+  external_accounts          external_accounts[]
+  kyc_profiles               kyc_profiles?
+  liquidation_addresses      liquidation_addresses[]
+  qr_generation_logs         qr_generation_logs[]
+  transfer_sync_status       transfer_sync_status[]
+  user_preferences           user_preferences?
+  user_sessions              user_sessions[]
+  virtual_accounts           virtual_accounts[]
+  wallets                    wallets[]
+
+  @@index([email])
+  @@index([role])
+  @@index([status])
+  @@index([userId])
+}
+
+model qr_analytics {
+  id                   String   @id
+  date                 DateTime @unique @db.Date
+  total_generated      Int      @default(0)
+  total_paid           Int      @default(0)
+  avg_payment_time_min Int?
+  success_rate         Decimal? @db.Decimal(5, 4)
+  api_calls_count      Int      @default(0)
+  avg_response_time_ms Int?
+  created_at           DateTime @default(now())
+  updated_at           DateTime
+  avg_amount_usd       Decimal? @db.Decimal(10, 6)
+  total_amount_bs      Decimal? @db.Decimal(15, 2)
+  total_amount_usd     Decimal? @db.Decimal(15, 6)
+  unique_users         Int?     @default(0)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model qr_generation_logs {
+  id                 String             @id
+  user_id            String
+  profile_id         String
+  wallet_id          String
+  transfer_id        String?            @unique
+  qr_alias           String             @unique
+  usd_amount         Decimal            @db.Decimal(12, 6)
+  bob_amount         Decimal            @db.Decimal(12, 2)
+  exchange_rate      Decimal            @db.Decimal(10, 4)
+  description        String?
+  wallet_address     String
+  wallet_name        String?
+  expiration_hours   Int                @default(24)
+  status             QrGenerationStatus @default(PENDING)
+  qr_image_data      String?
+  expires_at         DateTime
+  paid_at            DateTime?
+  cancelled_at       DateTime?
+  generated_at       DateTime           @default(now())
+  created_at         DateTime           @default(now())
+  updated_at         DateTime
+  metadata           Json?
+  bridge_transfer_id String?
+  profiles           profiles           @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  wallets            wallets            @relation(fields: [wallet_id], references: [id], onDelete: Cascade)
+
+  @@index([qr_alias, status], map: "idx_qr_generation_logs_alias_status")
+  @@index([expires_at], map: "idx_qr_generation_logs_expires_at")
+  @@index([status, created_at], map: "idx_qr_generation_logs_status_created")
+  @@index([user_id, status], map: "idx_qr_generation_logs_user_status")
+  @@index([bridge_transfer_id])
+  @@index([expires_at])
+  @@index([generated_at])
+  @@index([profile_id])
+  @@index([qr_alias])
+  @@index([status])
+  @@index([transfer_id])
+  @@index([user_id])
+  @@index([wallet_id])
+}
+
+model qr_system_config {
+  key         String    @id
+  value       String
+  description String?
+  updated_at  DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model registration_drafts {
+  id           String   @id
+  created_at   DateTime @default(now())
+  updated_at   DateTime
+  user_id      String   @unique
+  form_data    Json
+  current_step Int      @default(1)
+  files        Json     @default("{}")
+}
+
+model rejection_reasons {
+  id                String       @id
+  kyc_profile_id    String
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime
+  developer_reason  String
+  reason            String
+  bridge_created_at DateTime?
+  kyc_profiles      kyc_profiles @relation(fields: [kyc_profile_id], references: [id], onDelete: Cascade)
+
+  @@index([kyc_profile_id])
+}
+
+model system_config_history {
+  id             String         @id
+  createdAt      DateTime       @default(now())
+  config_id      String
+  old_value      Json?
+  new_value      Json
+  change_reason  String?
+  modified_by    String
+  modified_at    DateTime       @default(now())
+  system_configs system_configs @relation(fields: [config_id], references: [id], onDelete: Cascade)
+
+  @@index([config_id])
+  @@index([modified_at])
+}
+
+model system_configs {
+  id                    String                  @id
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime
+  key                   String                  @unique
+  name                  String
+  description           String?
+  type                  ConfigType
+  status                ConfigStatus            @default(active)
+  value                 Json
+  defaultValue          Json?
+  minValue              Json?
+  maxValue              Json?
+  allowedValues         Json?
+  validationRule        String?
+  category              String?
+  tags                  String[]                @default([])
+  last_modified_by      String?
+  last_modified_at      DateTime?
+  events                events[]
+  system_config_history system_config_history[]
+
+  @@index([category])
+  @@index([key])
+  @@index([status])
+  @@index([type])
+}
+
+model system_logs {
+  id         String    @id
+  event_type String
+  event_data Json?
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model transaction_syncs {
+  id                               String    @id
+  createdAt                        DateTime  @default(now())
+  updatedAt                        DateTime
+  wallet_id                        String
+  last_sync_at                     DateTime
+  last_sync_transaction_count      Int       @default(0)
+  new_transactions_found           Int       @default(0)
+  sync_status                      String    @default("success")
+  error_message                    String?
+  last_processed_bridge_created_at DateTime?
+
+  @@index([last_sync_at])
+  @@index([wallet_id])
+}
+
+model transactions {
+  id                                                String                 @id
+  createdAt                                         DateTime               @default(now())
+  updatedAt                                         DateTime
+  bridge_transaction_id                             String?                @unique
+  wallet_id                                         String?
+  amount                                            String?
+  developer_fee                                     String?
+  customer_id                                       String
+  source_payment_rail                               String?
+  source_currency                                   String?
+  destination_payment_rail                          String?
+  destination_currency                              String?
+  bridge_created_at                                 DateTime?
+  bridge_updated_at                                 DateTime?
+  bridge_raw_data                                   Json?
+  recipient_wallet_id                               String?
+  sender_wallet_id                                  String?
+  display_category                                  String?
+  is_favorite                                       Boolean                @default(false)
+  user_notes                                        String?
+  blockchain_tx_id                                  String?
+  confirmation_count                                Int?
+  description                                       String?
+  external_account_id                               String?
+  liquidation_address_id                            String?
+  required_confirmations                            Int?
+  status                                            String?
+  transfer_id                                       String?
+  type                                              String?
+  client_reference_id                               String?
+  currency                                          String
+  deposit_tx_hash                                   String?
+  destination_tx_hash                               String?
+  direction                                         TransferDirection
+  exchange_fee                                      String?
+  exchange_rate                                     String?
+  fee_currency                                      String?
+  final_amount                                      String?
+  from_address                                      String?
+  gas_fee                                           String?
+  initial_amount                                    String?
+  on_behalf_of                                      String?
+  receipt_data                                      Json?
+  state                                             String?
+  subtotal_amount                                   String?
+  to_address                                        String?
+  trace_number                                      String?
+  transfer_source                                   TransferSource
+  virtual_account_id                                String?
+  external_accounts                                 external_accounts?     @relation(fields: [external_account_id], references: [id])
+  liquidation_addresses                             liquidation_addresses? @relation(fields: [liquidation_address_id], references: [id])
+  wallets_transactions_recipient_wallet_idTowallets wallets?               @relation("transactions_recipient_wallet_idTowallets", fields: [recipient_wallet_id], references: [id])
+  wallets_transactions_sender_wallet_idTowallets    wallets?               @relation("transactions_sender_wallet_idTowallets", fields: [sender_wallet_id], references: [id])
+  virtual_accounts                                  virtual_accounts?      @relation(fields: [virtual_account_id], references: [id])
+  wallets_transactions_wallet_idTowallets           wallets?               @relation("transactions_wallet_idTowallets", fields: [wallet_id], references: [id], onDelete: Cascade)
+
+  @@index([bridge_created_at])
+  @@index([bridge_transaction_id])
+  @@index([client_reference_id])
+  @@index([customer_id])
+  @@index([deposit_tx_hash])
+  @@index([destination_tx_hash])
+  @@index([direction])
+  @@index([external_account_id])
+  @@index([from_address])
+  @@index([liquidation_address_id])
+  @@index([recipient_wallet_id])
+  @@index([sender_wallet_id])
+  @@index([state])
+  @@index([status])
+  @@index([to_address])
+  @@index([transfer_source])
+  @@index([type])
+  @@index([virtual_account_id])
+  @@index([wallet_id])
+}
+
+model transfer_sync_status {
+  id              String             @id
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime
+  profile_id      String
+  source_type     TransferSyncSource
+  source_id       String
+  last_sync_at    DateTime
+  last_sync_count Int                @default(0)
+  sync_status     String             @default("success")
+  error_message   String?
+  next_page_token String?
+  profiles        profiles           @relation(fields: [profile_id], references: [id])
+
+  @@unique([profile_id, source_type, source_id])
+  @@index([last_sync_at])
+  @@index([profile_id])
+  @@index([source_type])
+  @@index([sync_status])
+}
+
+model user_preferences {
+  id                  String   @id
+  profile_id          String   @unique
+  defaultWalletView   String   @default("consolidated")
+  preferred_language  String   @default("es")
+  preferred_currency  String   @default("USD")
+  push_notifications  Boolean  @default(true)
+  email_notifications Boolean  @default(true)
+  transaction_alerts  Boolean  @default(true)
+  require_pin_on_open Boolean  @default(false)
+  session_timeout     Int      @default(300)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime
+  profiles            profiles @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+}
+
+model user_sessions {
+  id            String   @id
+  profile_id    String
+  session_token String   @unique
+  device_id     String
+  device_type   String
+  is_active     Boolean  @default(true)
+  last_activity DateTime
+  expires_at    DateTime
+  createdAt     DateTime @default(now())
+  profiles      profiles @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@index([profile_id])
+  @@index([session_token])
+}
+
+model virtual_account_activities {
+  id                       String                       @id
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime
+  bridge_activity_id       String                       @unique
+  virtual_account_id       String
+  customer_id              String
+  type                     VirtualAccountActivityType
+  status                   VirtualAccountActivityStatus @default(pending)
+  amount                   Decimal                      @db.Decimal(20, 8)
+  currency                 String                       @default("USD")
+  fee                      Decimal?                     @db.Decimal(20, 8)
+  description              String?
+  reference                String?
+  memo                     String?
+  source_account           String?
+  destination_account      String?
+  source_name              String?
+  destination_name         String?
+  balance_before           Decimal                      @db.Decimal(20, 8)
+  balance_after            Decimal                      @db.Decimal(20, 8)
+  available_balance_before Decimal                      @db.Decimal(20, 8)
+  available_balance_after  Decimal                      @db.Decimal(20, 8)
+  bridge_created_at        DateTime
+  bridge_updated_at        DateTime
+  processed_at             DateTime?
+  error_code               String?
+  error_message            String?
+  bridge_raw_data          Json?
+  virtual_accounts         virtual_accounts             @relation(fields: [virtual_account_id], references: [id], onDelete: Cascade)
+
+  @@index([bridge_activity_id])
+  @@index([bridge_created_at])
+  @@index([customer_id])
+  @@index([processed_at])
+  @@index([status])
+  @@index([type])
+  @@index([virtual_account_id])
+}
+
+model virtual_accounts {
+  id                         String                       @id
+  createdAt                  DateTime                     @default(now())
+  updatedAt                  DateTime
+  bridge_virtual_account_id  String                       @unique
+  profile_id                 String
+  customer_id                String
+  account_type               VirtualAccountType           @default(iban)
+  account_number             String
+  routing_number             String?
+  bank_name                  String
+  bank_code                  String?
+  country                    String
+  currency                   String                       @default("USD")
+  status                     VirtualAccountStatus         @default(active)
+  is_active                  Boolean                      @default(true)
+  current_balance            Decimal                      @default(0) @db.Decimal(20, 8)
+  available_balance          Decimal                      @default(0) @db.Decimal(20, 8)
+  pending_balance            Decimal                      @default(0) @db.Decimal(20, 8)
+  description                String?
+  tags                       String[]                     @default([])
+  metadata                   Json?
+  bridge_created_at          DateTime
+  bridge_updated_at          DateTime
+  last_activity_at           DateTime?
+  bridge_raw_data            Json?
+  liquidation_address_id     String?
+  transactions               transactions[]
+  virtual_account_activities virtual_account_activities[]
+  liquidation_addresses      liquidation_addresses?       @relation(fields: [liquidation_address_id], references: [bridge_liquidation_id])
+  profiles                   profiles                     @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@index([account_number])
+  @@index([bridge_virtual_account_id])
+  @@index([country])
+  @@index([currency])
+  @@index([customer_id])
+  @@index([is_active])
+  @@index([profile_id])
+  @@index([status])
+}
+
+model address_book {
+  id                 String                   @id
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime
+  profile_id         String
+  name               String
+  address            String
+  network            AddressBookNetwork
+  memo               String?
+  tag                String?
+  description        String?
+  is_favorite        Boolean                  @default(false)
+  usage_count        Int                      @default(0)
+  last_used_at       DateTime?
+  verified_at        DateTime?
+  is_verified        Boolean                  @default(false)
+  address_type       AddressBookAddressType   @default(external)
+  metadata           Json?
+  profiles           profiles                 @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@unique([profile_id, address, network])
+  @@index([profile_id])
+  @@index([network])
+  @@index([is_favorite])
+  @@index([last_used_at])
+}
+
+model wallets {
+  id                                                     String                  @id
+  createdAt                                              DateTime                @default(now())
+  updatedAt                                              DateTime
+  profile_id                                             String
+  wallet_tag                                             WalletTag               @default(general_use)
+  is_active                                              Boolean                 @default(true)
+  bridge_wallet_id                                       String                  @unique
+  chain                                                  WalletChain
+  address                                                String
+  bridge_tags                                            String[]                @default([])
+  bridge_created_at                                      DateTime?
+  bridge_updated_at                                      DateTime?
+  peyo_wallet_id                                         String?                 @unique
+  wallet_color                                           String                  @default("#6366F1")
+  wallet_icon                                            String                  @default("wallet")
+  wallet_name                                            String                  @default("Mi Billetera Principal")
+  display_order                                          Int                     @default(0)
+  is_default                                             Boolean                 @default(false)
+  last_selected_at                                       DateTime?
+  cached_balance                                         Decimal                 @default(0) @db.Decimal(20, 8)
+  cached_balance_currency                                String                  @default("USDC")
+  cached_balance_updated_at                              DateTime?
+  bridge_balance_raw                                     Json?
+  balance_sync_status                                    String                  @default("pending")
+  card_recharge_transactions                             card_recharge_transactions[]
+  deposit_qr_requests                                    deposit_qr_requests[]
+  liquidation_addresses                                  liquidation_addresses[]
+  qr_generation_logs                                     qr_generation_logs[]
+  transactions_transactions_recipient_wallet_idTowallets transactions[]          @relation("transactions_recipient_wallet_idTowallets")
+  transactions_transactions_sender_wallet_idTowallets    transactions[]          @relation("transactions_sender_wallet_idTowallets")
+  transactions_transactions_wallet_idTowallets           transactions[]          @relation("transactions_wallet_idTowallets")
+  profiles                                               profiles                @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+
+  @@index([address])
+  @@index([bridge_wallet_id])
+  @@index([profile_id])
+}
+
+enum AccountPurpose {
+  charitable_donations
+  ecommerce_retail_payments
+  investment_purposes
+  operating_a_company
+  other
+  payments_to_friends_or_family_abroad
+  personal_or_living_expenses
+  protect_wealth
+  purchase_goods_and_services
+  receive_payment_for_freelancing
+  receive_salary
+}
+
+enum BalanceAdditionMethod {
+  automatic
+  manual
+  api
+  dashboard
+}
+
+enum BalanceAdditionSource {
+  crypto_deposit
+  bank_transfer
+  card_top_up
+  refund
+  adjustment
+  bonus
+  other
+}
+
+enum BalanceAdditionStatus {
+  pending
+  processing
+  completed
+  failed
+  cancelled
+}
+
+enum CapabilityStatus {
+  pending
+  active
+  inactive
+  rejected
+}
+
+enum CheckingOrSavings {
+  checking
+  savings
+}
+
+enum ConfigStatus {
+  active
+  inactive
+  deprecated
+}
+
+enum ConfigType {
+  FEE
+  LIMIT
+  FEATURE_FLAG
+  INTEGRATION_SETTING
+}
+
+enum CustomerType {
+  individual
+  business
+}
+
+enum DocumentPurpose {
+  proof_of_account_purpose
+  proof_of_address
+  proof_of_individual_name_change
+  proof_of_relationship
+  proof_of_source_of_funds
+  proof_of_source_of_wealth
+  proof_of_tax_identification
+  other
+}
+
+enum DocumentType {
+  drivers_license
+  matriculate_id
+  military_id
+  national_id
+  passport
+  permanent_residency_id
+  state_or_provisional_id
+  visa
+}
+
+enum EmploymentStatus {
+  employed
+  homemaker
+  retired
+  self_employed
+  student
+  unemployed
+}
+
+enum EndorsementStatus {
+  incomplete
+  approved
+  revoked
+}
+
+enum EndorsementType {
+  base
+  sepa
+  spei
+}
+
+enum EventModule {
+  AUTH
+  KYC
+  PROFILE
+  WALLET
+  SYSTEM_CONFIG
+}
+
+enum EventType {
+  USER_SIGNED_UP
+  USER_SUBMITTED_KYC
+  USER_KYC_UNDER_VERIFICATION
+  USER_KYC_APPROVED
+  USER_KYC_REJECTED
+  USER_WALLET_CREATED
+  USER_CARD_CREATED
+  SYSTEM_CONFIG_UPDATED
+  SYSTEM_CONFIG_CREATED
+  SYSTEM_CONFIG_DELETED
+}
+
+enum ExpectedMonthlyPaymentsUSD {
+  zero_4999
+  five_thousand_9999
+  ten_thousand_49999
+  fifty_thousand_plus
+}
+
+enum ExternalAccountType {
+  us
+  iban
+  swift
+  clabe
+  sepa
+}
+
+enum FeeType {
+  DEVELOPER_FEE
+  CREDIT_CARD_EMISSION_FEE
+  TRANSACTION_FEE
+  WITHDRAWAL_FEE
+  DEPOSIT_FEE
+}
+
+enum KYCStatus {
+  active
+  awaiting_questionnaire
+  awaiting_ubo
+  incomplete
+  not_started
+  offboarded
+  paused
+  rejected
+  under_review
+}
+
+enum QrDepositStatus {
+  PENDING
+  PAID_UNCONFIRMED
+  TRANSFERRING
+  COMPLETED
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum QrGenerationStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+  ERROR
+}
+
+enum QrPriority {
+  HIGH
+  MEDIUM
+  LOW
+  CLEANUP
+}
+
+enum RiskLevel {
+  low
+  medium
+  high
+}
+
+enum SourceOfFunds {
+  salary
+  business_income
+  investment_returns
+  inheritance
+  government_benefits
+  loans
+  other
+}
+
+enum TransferDirection {
+  incoming
+  outgoing
+  internal
+}
+
+enum TransferSource {
+  bridge_transfer
+  wallet_transaction
+  liquidation_drain
+  qr_deposit
+  card_recharge
+}
+
+enum TransferSyncSource {
+  bridge_transfer
+  wallet_transaction
+  liquidation_drain
+}
+
+enum UserRole {
+  USER
+  SUPERADMIN
+  ADMIN
+}
+
+enum UserStatus {
+  active
+  disabled
+  deleted
+}
+
+enum VirtualAccountActivityStatus {
+  pending
+  completed
+  failed
+  cancelled
+}
+
+enum VirtualAccountActivityType {
+  credit
+  debit
+  fee
+  adjustment
+  reversal
+}
+
+enum VirtualAccountStatus {
+  active
+  inactive
+  suspended
+  closed
+}
+
+enum VirtualAccountType {
+  iban
+  account_number
+  routing_number
+}
+
+enum WalletChain {
+  solana
+  base
+}
+
+enum WalletTag {
+  general_use
+  p2p
+}
+
+enum WalletBalanceSyncStatus {
+  pending
+  syncing
+  synced
+  error
+}
+
+enum AddressBookNetwork {
+  stellar
+  polygon
+  ethereum
+  arbitrum
+  base
+}
+
+enum AddressBookAddressType {
+  external
+  internal
+  exchange
+  contract
+}
+
+model card_recharge_transactions {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()"))
+  profile_id             String
+  card_id                String
+  wallet_id              String
+  amount                 Decimal   @db.Decimal(10, 2)
+  currency               String    @default("USDC")
+  moon_invoice_id        String    @unique
+  bridge_wallet_id       String
+  bridge_transaction_id  String?
+  polygon_address        String
+  crypto_amount_owed     String?
+  crypto_amount_paid     String?
+  status                 CardRechargeStatus @default(pending_payment)
+  moon_invoice_status    String?
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @default(now())
+  completed_at           DateTime?
+  expired_at             DateTime?
+  error_code             String?
+  error_message          String?
+  retry_count            Int       @default(0)
+  description            String?
+  metadata               Json?     @default("{}")
+
+  // Relations
+  profiles               profiles  @relation(fields: [profile_id], references: [id], onDelete: Cascade)
+  cards                  cards     @relation(fields: [card_id], references: [id], onDelete: Cascade)
+  wallets                wallets   @relation(fields: [wallet_id], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([moon_invoice_id])
+  @@index([profile_id])
+  @@index([card_id])
+  @@index([wallet_id])
+  @@index([created_at])
+  @@index([bridge_transaction_id])
+}
+
+enum CardRechargeStatus {
+  pending_payment
+  processing
+  completed
+  failed
+  expired
+  cancelled
+}

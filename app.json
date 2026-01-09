@@ -1,0 +1,108 @@
+{
+  "expo": {
+    "name": "Peyo",
+    "slug": "peyo-pagos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/main-icon.png",
+    "scheme": "peyopagos",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.peyopagos.app",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Usamos Face ID para autenticar tu acceso a la billetera digital y autorizar transacciones financieras de forma segura.",
+        "NSCameraUsageDescription": "Necesitamos tu cámara para verificar tu identidad tomando fotos de tu documento y selfie durante el registro KYC (requerido por regulaciones financieras), y para escanear códigos QR de pagos entre usuarios.",
+        "NSPhotoLibraryUsageDescription": "Necesitamos acceso a tu biblioteca de fotos para seleccionar imágenes de tu documento de identidad y selfies durante el proceso de verificación KYC (requerido por regulaciones financieras), y para compartir comprobantes de pago.",
+        "UIStatusBarHidden": false,
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "UIStatusBarStyle": "UIStatusBarStyleLightContent",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "newArchEnabled": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/main-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.peyopagos.app",
+      "navigationBar": {
+        "visible": "immersive"
+      },
+      "softwareKeyboardLayoutMode": "pan",
+      "userInterfaceStyle": "automatic"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/main-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/main-icon.png",
+          "imageWidth": 300,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Usamos Face ID para autenticar tu acceso a la billetera digital y autorizar transacciones financieras de forma segura."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Necesitamos tu cámara para verificar tu identidad tomando fotos de tu documento y selfie durante el registro KYC (requerido por regulaciones financieras), y para escanear códigos QR de pagos entre usuarios.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "position": "absolute",
+          "visibility": "hidden"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "newArchEnabled": true
+          },
+          "android": {
+            "newArchEnabled": true
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d6d1bd14-484f-400a-8138-0dd7536b54a0"
+      },
+      "router": {}
+    },
+    "owner": "peyo-pagos-org",
+    "updates": {
+      "url": "https://u.expo.dev/d6d1bd14-484f-400a-8138-0dd7536b54a0"
+    },
+    "runtimeVersion": "1.0.0",
+    "splash": {
+      "image": "./assets/main-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    }
+  }
+}
